@@ -4,7 +4,7 @@ let rainbowInterval = null;
 let bounceInterval = null;
 let bounceDirection = 1;
 let bouncePosition = 0;
-let audio = new Audio('https://raw.githubusercontent.com/beanboi-svg/beanboi/main/assets/awesome.mp3');
+let audio = new Audio('./assets/awesome.mp3');
 
 function startRainbowEffect() {
   if (rainbowInterval) return;

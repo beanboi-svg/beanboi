@@ -83,6 +83,11 @@ h1.is-dragging {
     cursor: grabbing;
 }
 
+h1.is-recentering {
+    transition: transform 0.6s var(--theme-ease),
+                color var(--theme-duration) var(--theme-ease);
+}
+
 h1.rainbow-active {
     transition: none;
 }
@@ -103,14 +108,14 @@ h1.rainbow-active {
     -webkit-appearance: none;
     background: transparent;
     border: none;
-    padding: 8px 12px;
+    padding: 6px 10px;
     margin: 0;
     color: var(--fg-color);
     font-family: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    font-size: 14px;
-    line-height: 16px;
+    font-size: 12px;
+    line-height: 14px;
     font-weight: 400;
-    letter-spacing: 0.08em;
+    letter-spacing: 2px;
     font-variant-ligatures: none;
     text-transform: uppercase;
     cursor: pointer;
@@ -129,14 +134,14 @@ h1.rainbow-active {
 .theme-indicator {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
+    gap: 7px;
     transform: translate3d(0, 0, 0);
     transition: transform var(--toggle-duration) var(--theme-ease),
                 opacity 0.25s ease;
 }
 
-body.dark-mode .theme-indicator {
-    transform: translate3d(0.5ch, 0, 0);
+html.dark-mode .theme-indicator {
+    transform: translate3d(calc(0.5ch + 1px), 0, 0);
 }
 
 #theme-toggle:hover .theme-indicator {
@@ -147,14 +152,14 @@ body.dark-mode .theme-indicator {
     transform: translate3d(0, 0, 0) scale(0.96);
 }
 
-body.dark-mode #theme-toggle:active .theme-indicator {
-    transform: translate3d(0.5ch, 0, 0) scale(0.96);
+html.dark-mode #theme-toggle:active .theme-indicator {
+    transform: translate3d(calc(0.5ch + 1px), 0, 0) scale(0.96);
 }
 
 .theme-box {
     display: block;
-    width: 5px;
-    height: 5px;
+    width: 4px;
+    height: 4px;
     flex-shrink: 0;
     background-color: currentColor;
     transform: rotate(0deg) scale(1);
@@ -162,7 +167,7 @@ body.dark-mode #theme-toggle:active .theme-indicator {
                 transform var(--toggle-duration) var(--theme-ease);
 }
 
-body.dark-mode .theme-box {
+html.dark-mode .theme-box {
     transform: rotate(90deg) scale(1);
 }
 
@@ -170,13 +175,14 @@ body.dark-mode .theme-box {
     transform: rotate(0deg) scale(1.15);
 }
 
-body.dark-mode #theme-toggle:hover .theme-box {
+html.dark-mode #theme-toggle:hover .theme-box {
     transform: rotate(90deg) scale(1.15);
 }
 
 .theme-label-track {
     display: inline-grid;
-    height: 16px;
+    height: 14px;
+    margin-right: -2px;
     overflow: hidden;
     align-items: center;
     justify-items: start;
@@ -185,7 +191,7 @@ body.dark-mode #theme-toggle:hover .theme-box {
 .theme-label {
     grid-area: 1 / 1;
     display: block;
-    line-height: 16px;
+    line-height: 14px;
     transform: translate3d(0, 0, 0);
     transition: transform var(--toggle-duration) var(--theme-ease),
                 opacity var(--toggle-duration) var(--theme-ease),
@@ -205,13 +211,13 @@ body.dark-mode #theme-toggle:hover .theme-box {
     filter: blur(2px);
 }
 
-body.dark-mode .theme-label-light {
+html.dark-mode .theme-label-light {
     opacity: 0;
     transform: translate3d(0, -100%, 0);
     filter: blur(2px);
 }
 
-body.dark-mode .theme-label-dark {
+html.dark-mode .theme-label-dark {
     opacity: 1;
     transform: translate3d(0, 0, 0);
     filter: blur(0px);

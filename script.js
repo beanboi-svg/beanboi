@@ -48,7 +48,26 @@ function clampDrag(nextX, nextY) {
   };
 }
 
+let recenterTimer = null;
+
+function clearRecentering() {
+  if (recenterTimer) {
+    clearTimeout(recenterTimer);
+    recenterTimer = null;
+  }
+  h1.classList.remove("is-recentering");
+}
+
+function recenterHeading() {
+  if (dragX === 0 && dragY === 0) return;
+  clearRecentering();
+  h1.classList.add("is-recentering");
+  setDragPosition(0, 0);
+  recenterTimer = setTimeout(clearRecentering, 650);
+}
+
 function beginDrag(clientX, clientY) {
+  clearRecentering();
   isDragging = true;
   captureBaseMetrics();
   startPointerX = clientX;
@@ -75,6 +94,11 @@ function endDrag() {
 
 h1.addEventListener("dragstart", (e) => {
   e.preventDefault();
+});
+
+h1.addEventListener("dblclick", (e) => {
+  e.preventDefault();
+  recenterHeading();
 });
 
 h1.addEventListener("mousedown", (e) => {
@@ -120,6 +144,20 @@ if (trailing) {
   });
 }
 
+function getSavedTheme() {
+  try {
+    return localStorage.getItem("theme");
+  } catch (e) {
+    return null;
+  }
+}
+
+function saveTheme(isDark) {
+  try {
+    localStorage.setItem("theme", isDark ? "dark" : "light");
+  } catch (e) {}
+}
+
 // Function to apply theme based on isDark boolean
 function applyTheme(isDark) {
   document.documentElement.classList.toggle("dark-mode", isDark);
@@ -140,10 +178,30 @@ function applyTheme(isDark) {
   }
 }
 
+// Sync initial theme state with head init script
+applyTheme(document.documentElement.classList.contains("dark-mode"));
+
+// Follow OS theme changes when user has not set a manual preference
+if (window.matchMedia) {
+  const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
+  const handleSystemChange = (e) => {
+    if (!getSavedTheme()) {
+      applyTheme(e.matches);
+    }
+  };
+  if (darkQuery.addEventListener) {
+    darkQuery.addEventListener("change", handleSystemChange);
+  } else if (darkQuery.addListener) {
+    darkQuery.addListener(handleSystemChange);
+  }
+}
+
 // Manual theme toggle button
 if (toggleBtn) {
   toggleBtn.addEventListener("click", () => {
-    const isCurrentlyDark = document.body.classList.contains("dark-mode");
-    applyTheme(!isCurrentlyDark);
+    const isCurrentlyDark = document.documentElement.classList.contains("dark-mode");
+    const nextIsDark = !isCurrentlyDark;
+    saveTheme(nextIsDark);
+    applyTheme(nextIsDark);
   });
 }
