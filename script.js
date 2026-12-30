@@ -1,207 +1,232 @@
-const h1 = document.querySelector("h1");
-const toggleBtn = document.getElementById("theme-toggle");
-const themeColorMeta = document.querySelector('meta[name="theme-color"]');
+(() => {
+  const root = document.documentElement;
+  const wordmark = document.querySelector(".wordmark");
+  const trailing = document.querySelector(".wordmark__trailing");
+  const switcher = document.querySelector(".theme-switcher");
+  const themeColorMeta = document.querySelector('meta[name="theme-color"]');
 
-let dragX = 0;
-let dragY = 0;
-let startPointerX = 0;
-let startPointerY = 0;
-let startDragX = 0;
-let startDragY = 0;
-let baseLeft = 0;
-let baseTop = 0;
-let headingWidth = 0;
-let headingHeight = 0;
-let isDragging = false;
+  let dragX = 0;
+  let dragY = 0;
+  let pendingX = 0;
+  let pendingY = 0;
+  let dragRafId = 0;
+  let startPointerX = 0;
+  let startPointerY = 0;
+  let startDragX = 0;
+  let startDragY = 0;
+  let minX = 0;
+  let maxX = 0;
+  let minY = 0;
+  let maxY = 0;
+  let isDragging = false;
+  let recenterTimer = 0;
 
-function setDragPosition(x, y) {
-  dragX = x;
-  dragY = y;
-  h1.style.setProperty("--drag-x", `${dragX}px`);
-  h1.style.setProperty("--drag-y", `${dragY}px`);
-}
-
-function getToggleClearance() {
-  if (!toggleBtn) return 0;
-  const bottomOffset = window.innerWidth <= 768 ? 50 : 30;
-  return toggleBtn.offsetHeight + bottomOffset;
-}
-
-function captureBaseMetrics() {
-  const rect = h1.getBoundingClientRect();
-  const bounceY = parseFloat(getComputedStyle(h1).getPropertyValue("--bounce-y")) || 0;
-  baseLeft = rect.left - dragX;
-  baseTop = rect.top - dragY - bounceY;
-  headingWidth = rect.width;
-  headingHeight = rect.height;
-}
-
-function clampDrag(nextX, nextY) {
-  const minX = -baseLeft;
-  const maxX = Math.max(minX, window.innerWidth - headingWidth - baseLeft);
-  const minY = -baseTop;
-  const maxY = Math.max(minY, window.innerHeight - headingHeight - getToggleClearance() - baseTop);
-
-  return {
-    x: Math.max(minX, Math.min(maxX, nextX)),
-    y: Math.max(minY, Math.min(maxY, nextY)),
-  };
-}
-
-let recenterTimer = null;
-
-function clearRecentering() {
-  if (recenterTimer) {
-    clearTimeout(recenterTimer);
-    recenterTimer = null;
+  function setPosition(x, y) {
+    dragX = x;
+    dragY = y;
+    wordmark.style.setProperty("--x", `${x}px`);
+    wordmark.style.setProperty("--y", `${y}px`);
   }
-  h1.classList.remove("is-recentering");
-}
 
-function recenterHeading() {
-  if (dragX === 0 && dragY === 0) return;
-  clearRecentering();
-  h1.classList.add("is-recentering");
-  setDragPosition(0, 0);
-  recenterTimer = setTimeout(clearRecentering, 650);
-}
-
-function beginDrag(clientX, clientY) {
-  clearRecentering();
-  isDragging = true;
-  captureBaseMetrics();
-  startPointerX = clientX;
-  startPointerY = clientY;
-  startDragX = dragX;
-  startDragY = dragY;
-  h1.classList.add("is-dragging");
-}
-
-function updateDrag(clientX, clientY) {
-  if (!isDragging) return;
-  const clamped = clampDrag(
-    startDragX + (clientX - startPointerX),
-    startDragY + (clientY - startPointerY)
-  );
-  setDragPosition(clamped.x, clamped.y);
-}
-
-function endDrag() {
-  if (!isDragging) return;
-  isDragging = false;
-  h1.classList.remove("is-dragging");
-}
-
-h1.addEventListener("dragstart", (e) => {
-  e.preventDefault();
-});
-
-h1.addEventListener("dblclick", (e) => {
-  e.preventDefault();
-  recenterHeading();
-});
-
-h1.addEventListener("mousedown", (e) => {
-  if (e.button !== 0) return;
-  e.preventDefault();
-  beginDrag(e.clientX, e.clientY);
-});
-
-document.addEventListener("mousemove", (e) => {
-  updateDrag(e.clientX, e.clientY);
-});
-
-document.addEventListener("mouseup", endDrag);
-window.addEventListener("blur", endDrag);
-
-h1.addEventListener("touchstart", (e) => {
-  const touch = e.touches[0];
-  if (!touch) return;
-  beginDrag(touch.clientX, touch.clientY);
-}, { passive: true });
-
-document.addEventListener("touchmove", (e) => {
-  if (!isDragging) return;
-  const touch = e.touches[0];
-  if (!touch) return;
-  updateDrag(touch.clientX, touch.clientY);
-  e.preventDefault();
-}, { passive: false });
-
-document.addEventListener("touchend", endDrag);
-document.addEventListener("touchcancel", endDrag);
-
-window.addEventListener("resize", () => {
-  captureBaseMetrics();
-  const clamped = clampDrag(dragX, dragY);
-  setDragPosition(clamped.x, clamped.y);
-});
-
-const trailing = document.querySelector("#trailing");
-if (trailing) {
-  trailing.addEventListener("animationend", () => {
-    document.title = "With Care, from Joey";
-  });
-}
-
-function getSavedTheme() {
-  try {
-    return localStorage.getItem("theme");
-  } catch (e) {
-    return null;
+  function flushPosition() {
+    dragRafId = 0;
+    setPosition(pendingX, pendingY);
   }
-}
 
-function saveTheme(isDark) {
-  try {
-    localStorage.setItem("theme", isDark ? "dark" : "light");
-  } catch (e) {}
-}
+  function schedulePosition(x, y) {
+    pendingX = x;
+    pendingY = y;
+    if (!dragRafId) {
+      dragRafId = requestAnimationFrame(flushPosition);
+    }
+  }
 
-// Function to apply theme based on isDark boolean
-function applyTheme(isDark) {
-  document.documentElement.classList.toggle("dark-mode", isDark);
-  document.documentElement.classList.toggle("light-mode", !isDark);
-  document.body.classList.toggle("dark-mode", isDark);
-  document.body.classList.toggle("light-mode", !isDark);
+  function captureBounds() {
+    const rect = wordmark.getBoundingClientRect();
+    const bounceY = parseFloat(wordmark.style.getPropertyValue("--bounce-y")) || 0;
+    const baseLeft = rect.left - dragX;
+    const baseTop = rect.top - dragY - bounceY;
+    const bottomOffset = window.innerWidth <= 768 ? 50 : 30;
+    const switcherClearance = switcher ? switcher.offsetHeight + bottomOffset : 0;
 
-  if (toggleBtn) {
-    toggleBtn.setAttribute("aria-pressed", String(isDark));
-    toggleBtn.setAttribute(
-      "aria-label",
-      isDark ? "Switch to light mode" : "Switch to dark mode"
+    minX = -baseLeft;
+    maxX = Math.max(minX, window.innerWidth - rect.width - baseLeft);
+    minY = -baseTop;
+    maxY = Math.max(minY, window.innerHeight - rect.height - switcherClearance - baseTop);
+  }
+
+  function clamp(value, min, max) {
+    return value < min ? min : value > max ? max : value;
+  }
+
+  function clearRecentering() {
+    if (recenterTimer) {
+      clearTimeout(recenterTimer);
+      recenterTimer = 0;
+    }
+    wordmark.classList.remove("is-recentering");
+  }
+
+  function recenter() {
+    if (dragX === 0 && dragY === 0) return;
+    clearRecentering();
+    wordmark.classList.add("is-recentering");
+    setPosition(0, 0);
+    recenterTimer = setTimeout(clearRecentering, 650);
+  }
+
+  function updateDrag(clientX, clientY) {
+    if (!isDragging) return;
+    schedulePosition(
+      clamp(startDragX + (clientX - startPointerX), minX, maxX),
+      clamp(startDragY + (clientY - startPointerY), minY, maxY)
     );
   }
 
-  if (themeColorMeta) {
-    themeColorMeta.setAttribute("content", isDark ? "#000000" : "#ffffff");
+  function onMouseMove(e) {
+    updateDrag(e.clientX, e.clientY);
   }
-}
 
-// Sync initial theme state with head init script
-applyTheme(document.documentElement.classList.contains("dark-mode"));
+  function onTouchMove(e) {
+    const touch = e.touches[0];
+    if (!touch) return;
+    updateDrag(touch.clientX, touch.clientY);
+    e.preventDefault();
+  }
 
-// Follow OS theme changes when user has not set a manual preference
-if (window.matchMedia) {
-  const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
-  const handleSystemChange = (e) => {
-    if (!getSavedTheme()) {
-      applyTheme(e.matches);
+  function endDrag() {
+    if (!isDragging) return;
+    isDragging = false;
+    if (dragRafId) {
+      cancelAnimationFrame(dragRafId);
+      flushPosition();
     }
-  };
-  if (darkQuery.addEventListener) {
-    darkQuery.addEventListener("change", handleSystemChange);
-  } else if (darkQuery.addListener) {
-    darkQuery.addListener(handleSystemChange);
+    wordmark.classList.remove("is-dragging");
+    document.removeEventListener("mousemove", onMouseMove);
+    document.removeEventListener("mouseup", endDrag);
+    document.removeEventListener("touchmove", onTouchMove);
+    document.removeEventListener("touchend", endDrag);
+    document.removeEventListener("touchcancel", endDrag);
+    window.removeEventListener("blur", endDrag);
   }
-}
 
-// Manual theme toggle button
-if (toggleBtn) {
-  toggleBtn.addEventListener("click", () => {
-    const isCurrentlyDark = document.documentElement.classList.contains("dark-mode");
-    const nextIsDark = !isCurrentlyDark;
-    saveTheme(nextIsDark);
-    applyTheme(nextIsDark);
-  });
-}
+  function beginDrag(clientX, clientY) {
+    clearRecentering();
+    isDragging = true;
+    captureBounds();
+    startPointerX = clientX;
+    startPointerY = clientY;
+    startDragX = dragX;
+    startDragY = dragY;
+    wordmark.classList.add("is-dragging");
+    document.addEventListener("mousemove", onMouseMove);
+    document.addEventListener("mouseup", endDrag);
+    document.addEventListener("touchmove", onTouchMove, { passive: false });
+    document.addEventListener("touchend", endDrag);
+    document.addEventListener("touchcancel", endDrag);
+    window.addEventListener("blur", endDrag);
+  }
+
+  if (wordmark) {
+    wordmark.addEventListener("dragstart", (e) => e.preventDefault());
+    wordmark.addEventListener("dblclick", (e) => {
+      e.preventDefault();
+      recenter();
+    });
+    wordmark.addEventListener("mousedown", (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      beginDrag(e.clientX, e.clientY);
+    });
+    wordmark.addEventListener("touchstart", (e) => {
+      const touch = e.touches[0];
+      if (touch) beginDrag(touch.clientX, touch.clientY);
+    }, { passive: true });
+
+    window.addEventListener("resize", () => {
+      captureBounds();
+      setPosition(clamp(dragX, minX, maxX), clamp(dragY, minY, maxY));
+    }, { passive: true });
+  }
+
+  if (trailing) {
+    trailing.addEventListener("animationend", () => {
+      document.title = "With Care, from Joey";
+    }, { once: true });
+  }
+
+  const darkQuery = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+
+  function getSavedMode() {
+    try {
+      const saved = localStorage.getItem("theme");
+      return saved === "light" || saved === "dark" ? saved : "system";
+    } catch {
+      return "system";
+    }
+  }
+
+  function saveMode(mode) {
+    try {
+      if (mode === "system") {
+        localStorage.removeItem("theme");
+      } else {
+        localStorage.setItem("theme", mode);
+      }
+    } catch {}
+  }
+
+  function applyMode(mode) {
+    const prefersDark = Boolean(darkQuery && darkQuery.matches);
+    const theme = mode === "system" ? (prefersDark ? "dark" : "light") : mode;
+
+    root.dataset.themeMode = mode;
+    root.dataset.theme = theme;
+
+    if (switcher) {
+      switcher.setAttribute("aria-label", `Theme: ${mode}. Click to switch theme`);
+    }
+    if (themeColorMeta) {
+      themeColorMeta.setAttribute("content", theme === "dark" ? "#000000" : "#ffffff");
+    }
+  }
+
+  let currentMode = getSavedMode();
+  applyMode(currentMode);
+
+  if (darkQuery) {
+    const onSystemChange = () => {
+      if (currentMode === "system") applyMode("system");
+    };
+    if (darkQuery.addEventListener) {
+      darkQuery.addEventListener("change", onSystemChange);
+    } else if (darkQuery.addListener) {
+      darkQuery.addListener(onSystemChange);
+    }
+  }
+
+  if (switcher) {
+    const enableSwitcher = () => {
+      switcher.disabled = false;
+    };
+    switcher.addEventListener("animationend", enableSwitcher, { once: true });
+    setTimeout(enableSwitcher, 5100);
+
+    switcher.addEventListener("click", () => {
+      if (switcher.disabled) return;
+      const prefersDark = Boolean(darkQuery && darkQuery.matches);
+      const firstManual = prefersDark ? "light" : "dark";
+      const secondManual = prefersDark ? "dark" : "light";
+
+      currentMode =
+        currentMode === "system"
+          ? firstManual
+          : currentMode === firstManual
+            ? secondManual
+            : "system";
+
+      saveMode(currentMode);
+      applyMode(currentMode);
+    });
+  }
+})();

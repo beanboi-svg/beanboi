@@ -1,18 +1,22 @@
 :root {
-    --bg-color: #ffffff;
-    --fg-color: #000000;
-    --theme-ease: cubic-bezier(0.22, 1, 0.36, 1);
-    --theme-duration: 0.65s;
-    --toggle-duration: 0.55s;
+    --surface: #ffffff;
+    --ink: #000000;
+    --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+    --duration-theme: 0.65s;
+    --duration-switcher: 0.55s;
 }
 
-html.dark-mode,
-body.dark-mode {
-    --bg-color: #000000;
-    --fg-color: #ffffff;
+html[data-theme="dark"] {
+    --surface: #000000;
+    --ink: #ffffff;
+    color-scheme: dark;
 }
 
 html {
+    height: 100%;
+    background-color: var(--surface);
+    color: var(--ink);
+    color-scheme: light;
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
     -webkit-font-smoothing: antialiased;
@@ -21,29 +25,25 @@ html {
     font-kerning: normal;
     font-optical-sizing: auto;
     font-synthesis: none;
-    color-scheme: light;
+    transition: background-color var(--duration-theme) var(--ease-out-expo),
+                color var(--duration-theme) var(--ease-out-expo);
 }
 
-html.dark-mode {
-    color-scheme: dark;
-}
-
-html, body {
+html,
+body {
     margin: 0;
     padding: 0;
     height: 100%;
-    background-color: var(--bg-color);
-    color: var(--fg-color);
-    transition: background-color var(--theme-duration) var(--theme-ease),
-                color var(--theme-duration) var(--theme-ease);
+    overflow: hidden;
     user-select: none;
     -webkit-user-select: none;
-    -moz-user-select: none;
-    -ms-user-select: none;
-    overflow: hidden;
 }
 
-#wrapper {
+body {
+    background-color: transparent;
+}
+
+.stage {
     display: flex;
     justify-content: center;
     align-items: center;
@@ -51,7 +51,7 @@ html, body {
     height: 100dvh;
 }
 
-h1 {
+.wordmark {
     font-family: 'EB Garamond', Georgia, 'Times New Roman', serif;
     font-style: italic;
     font-size: 35px;
@@ -62,44 +62,45 @@ h1 {
     font-feature-settings: "kern" 1, "liga" 1, "clig" 1;
     letter-spacing: 0;
     margin: 0;
-    /* Keep overhanging serif ink strictly inside WebKit's paint & compositing bounds */
+    /* Keep overhanging serif ink inside WebKit's paint & compositing bounds */
     padding: 12px 16px;
-    opacity: 0;
-    animation: fadeIn 1.5s ease forwards;
-    animation-delay: 0.5s;
     white-space: nowrap;
-    color: var(--fg-color);
-    transition: color var(--theme-duration) var(--theme-ease);
+    color: var(--ink);
+    opacity: 0;
+    animation: fadeIn 1.5s ease 0.5s forwards;
+    transition: color var(--duration-theme) var(--ease-out-expo);
     cursor: grab;
     touch-action: none;
     isolation: isolate;
-    transform: translate3d(var(--drag-x, 0px), calc(var(--drag-y, 0px) + var(--bounce-y, 0px)), 0);
-    will-change: transform;
+    transform: translate3d(var(--x, 0px), calc(var(--y, 0px) + var(--bounce-y, 0px)), 0);
     -webkit-backface-visibility: hidden;
     backface-visibility: hidden;
 }
 
-h1.is-dragging {
+.wordmark.is-dragging {
     cursor: grabbing;
+    will-change: transform;
 }
 
-h1.is-recentering {
-    transition: transform 0.6s var(--theme-ease),
-                color var(--theme-duration) var(--theme-ease);
+.wordmark.is-recentering {
+    will-change: transform;
+    transition: transform 0.6s var(--ease-out-expo),
+                color var(--duration-theme) var(--ease-out-expo);
 }
 
-h1.rainbow-active {
+.wordmark.is-rainbow {
     transition: none;
 }
 
-#trailing {
-    opacity: 0;
+.wordmark__trailing {
     display: inline-block;
-    animation: fadeIn 3s ease forwards;
-    animation-delay: 2s;
+    padding: 0 0.12em 0.15em 0.22em;
+    margin: 0 -0.12em -0.15em -0.22em;
+    opacity: 0;
+    animation: fadeIn 3s ease 2s forwards;
 }
 
-#theme-toggle {
+.theme-switcher {
     position: fixed;
     bottom: 30px;
     left: 50%;
@@ -110,7 +111,7 @@ h1.rainbow-active {
     border: none;
     padding: 6px 10px;
     margin: 0;
-    color: var(--fg-color);
+    color: var(--ink);
     font-family: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     font-size: 12px;
     line-height: 14px;
@@ -120,66 +121,90 @@ h1.rainbow-active {
     text-transform: uppercase;
     cursor: pointer;
     opacity: 0;
-    animation: fadeIn 1.5s ease forwards;
-    animation-delay: 3.5s;
-    transition: color var(--theme-duration) var(--theme-ease);
+    animation: fadeIn 1.5s ease 3.5s forwards;
+    transition: color var(--duration-theme) var(--ease-out-expo);
     -webkit-tap-highlight-color: transparent;
 }
 
-#theme-toggle:focus-visible {
+.theme-switcher:disabled {
+    pointer-events: none;
+    cursor: default;
+}
+
+.theme-switcher:focus-visible {
     outline: 1px solid currentColor;
     outline-offset: 4px;
 }
 
-.theme-indicator {
+.theme-switcher__inner {
     display: inline-flex;
     align-items: center;
     gap: 7px;
     transform: translate3d(0, 0, 0);
-    transition: transform var(--toggle-duration) var(--theme-ease),
+    transition: transform var(--duration-switcher) var(--ease-out-expo),
                 opacity 0.25s ease;
 }
 
-html.dark-mode .theme-indicator {
+html[data-theme-mode="light"] .theme-switcher__inner {
     transform: translate3d(calc(0.5ch + 1px), 0, 0);
 }
 
-#theme-toggle:hover .theme-indicator {
+html[data-theme-mode="dark"] .theme-switcher__inner {
+    transform: translate3d(calc(1ch + 2px), 0, 0);
+}
+
+.theme-switcher:not(:disabled):hover .theme-switcher__inner {
     opacity: 0.65;
 }
 
-#theme-toggle:active .theme-indicator {
+.theme-switcher:not(:disabled):active .theme-switcher__inner {
     transform: translate3d(0, 0, 0) scale(0.96);
 }
 
-html.dark-mode #theme-toggle:active .theme-indicator {
+html[data-theme-mode="light"] .theme-switcher:not(:disabled):active .theme-switcher__inner {
     transform: translate3d(calc(0.5ch + 1px), 0, 0) scale(0.96);
 }
 
-.theme-box {
+html[data-theme-mode="dark"] .theme-switcher:not(:disabled):active .theme-switcher__inner {
+    transform: translate3d(calc(1ch + 2px), 0, 0) scale(0.96);
+}
+
+.theme-switcher__mark {
     display: block;
     width: 4px;
     height: 4px;
     flex-shrink: 0;
+    border-radius: 50%;
     background-color: currentColor;
-    transform: rotate(0deg) scale(1);
-    transition: background-color var(--theme-duration) var(--theme-ease),
-                transform var(--toggle-duration) var(--theme-ease);
+    transform: rotate(0deg) scale(1.1);
+    transition: background-color var(--duration-theme) var(--ease-out-expo),
+                border-radius var(--duration-switcher) var(--ease-out-expo),
+                transform var(--duration-switcher) var(--ease-out-expo);
 }
 
-html.dark-mode .theme-box {
+html[data-theme-mode="light"] .theme-switcher__mark {
+    border-radius: 0;
     transform: rotate(90deg) scale(1);
 }
 
-#theme-toggle:hover .theme-box {
-    transform: rotate(0deg) scale(1.15);
+html[data-theme-mode="dark"] .theme-switcher__mark {
+    border-radius: 0;
+    transform: rotate(180deg) scale(1);
 }
 
-html.dark-mode #theme-toggle:hover .theme-box {
+.theme-switcher:not(:disabled):hover .theme-switcher__mark {
+    transform: rotate(0deg) scale(1.22);
+}
+
+html[data-theme-mode="light"] .theme-switcher:not(:disabled):hover .theme-switcher__mark {
     transform: rotate(90deg) scale(1.15);
 }
 
-.theme-label-track {
+html[data-theme-mode="dark"] .theme-switcher:not(:disabled):hover .theme-switcher__mark {
+    transform: rotate(180deg) scale(1.15);
+}
+
+.theme-switcher__labels {
     display: inline-grid;
     height: 14px;
     margin-right: -2px;
@@ -188,39 +213,28 @@ html.dark-mode #theme-toggle:hover .theme-box {
     justify-items: start;
 }
 
-.theme-label {
+.theme-switcher__label {
     grid-area: 1 / 1;
     display: block;
     line-height: 14px;
-    transform: translate3d(0, 0, 0);
-    transition: transform var(--toggle-duration) var(--theme-ease),
-                opacity var(--toggle-duration) var(--theme-ease),
-                filter var(--toggle-duration) var(--theme-ease);
-    will-change: transform, opacity;
-}
-
-.theme-label-light {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-    filter: blur(0px);
-}
-
-.theme-label-dark {
     opacity: 0;
     transform: translate3d(0, 100%, 0);
-    filter: blur(2px);
+    transition: transform var(--duration-switcher) var(--ease-out-expo),
+                opacity var(--duration-switcher) var(--ease-out-expo);
 }
 
-html.dark-mode .theme-label-light {
-    opacity: 0;
-    transform: translate3d(0, -100%, 0);
-    filter: blur(2px);
-}
-
-html.dark-mode .theme-label-dark {
+html[data-theme-mode="system"] .theme-switcher__label[data-label="system"],
+html[data-theme-mode="light"] .theme-switcher__label[data-label="light"],
+html[data-theme-mode="dark"] .theme-switcher__label[data-label="dark"] {
     opacity: 1;
     transform: translate3d(0, 0, 0);
-    filter: blur(0px);
+}
+
+html[data-theme-mode="light"] .theme-switcher__label[data-label="system"],
+html[data-theme-mode="dark"] .theme-switcher__label[data-label="light"],
+html[data-theme-mode="system"] .theme-switcher__label[data-label="dark"] {
+    opacity: 0;
+    transform: translate3d(0, -100%, 0);
 }
 
 @keyframes fadeIn {
@@ -230,13 +244,13 @@ html.dark-mode .theme-label-dark {
 }
 
 @media (max-width: 768px) {
-    #theme-toggle {
+    .theme-switcher {
         bottom: 50px;
     }
 }
 
 @media (max-width: 380px) {
-    h1 {
+    .wordmark {
         font-size: clamp(26px, 8.5vw, 35px);
         line-height: clamp(32px, 9.7vw, 40px);
     }
@@ -244,12 +258,11 @@ html.dark-mode .theme-label-dark {
 
 @media (prefers-reduced-motion: reduce) {
     html,
-    body,
-    h1,
-    #theme-toggle,
-    .theme-indicator,
-    .theme-box,
-    .theme-label {
+    .wordmark,
+    .theme-switcher,
+    .theme-switcher__inner,
+    .theme-switcher__mark,
+    .theme-switcher__label {
         transition-duration: 0.01ms !important;
     }
 }
