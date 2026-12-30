@@ -9,6 +9,7 @@ let audio = new Audio('https://raw.githubusercontent.com/beanboi-svg/beanboi/mai
 function startRainbowEffect() {
   if (rainbowInterval) return;
   let hue = 0;
+  heading.classList.add('rainbow-active');
   rainbowInterval = setInterval(() => {
     hue = (hue + 10) % 360;
     heading.style.color = `hsl(${hue}, 100%, 50%)`;
@@ -23,6 +24,7 @@ function stopRainbowEffect() {
     clearInterval(rainbowInterval);
     rainbowInterval = null;
     heading.style.color = '';
+    heading.classList.remove('rainbow-active');
   }
   stopBounceEffect();
 }
@@ -34,7 +36,7 @@ function startBounceEffect() {
     if (bouncePosition > 20 || bouncePosition < 0) {
       bounceDirection *= -1;
     }
-    heading.style.transform = `translateY(${bouncePosition}px)`;
+    heading.style.setProperty('--bounce-y', `${bouncePosition}px`);
   }, 20);
 }
 
@@ -42,7 +44,7 @@ function stopBounceEffect() {
   if (bounceInterval) {
     clearInterval(bounceInterval);
     bounceInterval = null;
-    heading.style.transform = '';
+    heading.style.setProperty('--bounce-y', '0px');
   }
 }
 

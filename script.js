@@ -1,63 +1,116 @@
 const h1 = document.querySelector("h1");
+const toggleBtn = document.getElementById("theme-toggle");
+const themeColorMeta = document.querySelector('meta[name="theme-color"]');
 
-h1.style.position = "absolute";
-h1.style.cursor = "grab";
-
-let offsetX = 0;
-let offsetY = 0;
+let dragX = 0;
+let dragY = 0;
+let startPointerX = 0;
+let startPointerY = 0;
+let startDragX = 0;
+let startDragY = 0;
+let baseLeft = 0;
+let baseTop = 0;
+let headingWidth = 0;
+let headingHeight = 0;
 let isDragging = false;
 
-h1.addEventListener("mousedown", (e) => {
+function setDragPosition(x, y) {
+  dragX = x;
+  dragY = y;
+  h1.style.setProperty("--drag-x", `${dragX}px`);
+  h1.style.setProperty("--drag-y", `${dragY}px`);
+}
+
+function getToggleClearance() {
+  if (!toggleBtn) return 0;
+  const bottomOffset = window.innerWidth <= 768 ? 50 : 30;
+  return toggleBtn.offsetHeight + bottomOffset;
+}
+
+function captureBaseMetrics() {
+  const rect = h1.getBoundingClientRect();
+  const bounceY = parseFloat(getComputedStyle(h1).getPropertyValue("--bounce-y")) || 0;
+  baseLeft = rect.left - dragX;
+  baseTop = rect.top - dragY - bounceY;
+  headingWidth = rect.width;
+  headingHeight = rect.height;
+}
+
+function clampDrag(nextX, nextY) {
+  const minX = -baseLeft;
+  const maxX = Math.max(minX, window.innerWidth - headingWidth - baseLeft);
+  const minY = -baseTop;
+  const maxY = Math.max(minY, window.innerHeight - headingHeight - getToggleClearance() - baseTop);
+
+  return {
+    x: Math.max(minX, Math.min(maxX, nextX)),
+    y: Math.max(minY, Math.min(maxY, nextY)),
+  };
+}
+
+function beginDrag(clientX, clientY) {
   isDragging = true;
-  offsetX = e.clientX - h1.offsetLeft;
-  offsetY = e.clientY - h1.offsetTop;
-  h1.style.cursor = "grabbing";
+  captureBaseMetrics();
+  startPointerX = clientX;
+  startPointerY = clientY;
+  startDragX = dragX;
+  startDragY = dragY;
+  h1.classList.add("is-dragging");
+}
+
+function updateDrag(clientX, clientY) {
+  if (!isDragging) return;
+  const clamped = clampDrag(
+    startDragX + (clientX - startPointerX),
+    startDragY + (clientY - startPointerY)
+  );
+  setDragPosition(clamped.x, clamped.y);
+}
+
+function endDrag() {
+  if (!isDragging) return;
+  isDragging = false;
+  h1.classList.remove("is-dragging");
+}
+
+h1.addEventListener("dragstart", (e) => {
+  e.preventDefault();
+});
+
+h1.addEventListener("mousedown", (e) => {
+  if (e.button !== 0) return;
+  e.preventDefault();
+  beginDrag(e.clientX, e.clientY);
 });
 
 document.addEventListener("mousemove", (e) => {
-  if (!isDragging) return;
-  let newLeft = e.clientX - offsetX;
-  let newTop = e.clientY - offsetY;
-
-  const toggleHeight = toggleBtn ? toggleBtn.offsetHeight + 30 : 0;
-
-  newLeft = Math.max(0, Math.min(window.innerWidth - h1.offsetWidth, newLeft));
-  newTop = Math.max(0, Math.min(window.innerHeight - h1.offsetHeight - toggleHeight, newTop));
-
-  h1.style.left = newLeft + "px";
-  h1.style.top = newTop + "px";
+  updateDrag(e.clientX, e.clientY);
 });
 
-document.addEventListener("mouseup", () => {
-  isDragging = false;
-  h1.style.cursor = "grab";
-});
+document.addEventListener("mouseup", endDrag);
+window.addEventListener("blur", endDrag);
 
 h1.addEventListener("touchstart", (e) => {
-  isDragging = true;
   const touch = e.touches[0];
-  offsetX = touch.clientX - h1.offsetLeft;
-  offsetY = touch.clientY - h1.offsetTop;
-});
+  if (!touch) return;
+  beginDrag(touch.clientX, touch.clientY);
+}, { passive: true });
 
 document.addEventListener("touchmove", (e) => {
   if (!isDragging) return;
   const touch = e.touches[0];
-  let newLeft = touch.clientX - offsetX;
-  let newTop = touch.clientY - offsetY;
-
-  const toggleHeight = toggleBtn ? toggleBtn.offsetHeight + 30 : 0;
-
-  newLeft = Math.max(0, Math.min(window.innerWidth - h1.offsetWidth, newLeft));
-  newTop = Math.max(0, Math.min(window.innerHeight - h1.offsetHeight - toggleHeight, newTop));
-
-  h1.style.left = newLeft + "px";
-  h1.style.top = newTop + "px";
+  if (!touch) return;
+  updateDrag(touch.clientX, touch.clientY);
   e.preventDefault();
 }, { passive: false });
 
-document.addEventListener("touchend", () => {
-  isDragging = false;
+document.addEventListener("touchend", endDrag);
+document.addEventListener("touchcancel", endDrag);
+
+window.addEventListener("resize", () => {
+  captureBaseMetrics();
+  const clamped = clampDrag(dragX, dragY);
+  setDragPosition(clamped.x, clamped.y);
 });
 
 const trailing = document.querySelector("#trailing");
@@ -69,28 +122,25 @@ if (trailing) {
 
 // Function to apply theme based on isDark boolean
 function applyTheme(isDark) {
-  if (isDark) {
-    document.body.classList.add("dark-mode");
-    document.body.classList.remove("light-mode");
-    leftCircle.setAttribute("fill", "white");
-    leftCircle.setAttribute("stroke", "white");
-    rightCircle.setAttribute("fill", "none");
-    rightCircle.setAttribute("stroke", "white");
-  } else {
-    document.body.classList.remove("dark-mode");
-    document.body.classList.add("light-mode");
-    leftCircle.setAttribute("fill", "none");
-    leftCircle.setAttribute("stroke", "black");
-    rightCircle.setAttribute("fill", "black");
-    rightCircle.setAttribute("stroke", "black");
+  document.documentElement.classList.toggle("dark-mode", isDark);
+  document.documentElement.classList.toggle("light-mode", !isDark);
+  document.body.classList.toggle("dark-mode", isDark);
+  document.body.classList.toggle("light-mode", !isDark);
+
+  if (toggleBtn) {
+    toggleBtn.setAttribute("aria-pressed", String(isDark));
+    toggleBtn.setAttribute(
+      "aria-label",
+      isDark ? "Switch to light mode" : "Switch to dark mode"
+    );
+  }
+
+  if (themeColorMeta) {
+    themeColorMeta.setAttribute("content", isDark ? "#000000" : "#ffffff");
   }
 }
 
 // Manual theme toggle button
-const toggleBtn = document.getElementById("theme-toggle");
-const leftCircle = document.getElementById("left-circle");
-const rightCircle = document.getElementById("right-circle");
-
 if (toggleBtn) {
   toggleBtn.addEventListener("click", () => {
     const isCurrentlyDark = document.body.classList.contains("dark-mode");
